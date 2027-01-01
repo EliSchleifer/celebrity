@@ -1,0 +1,23 @@
+// Starter deck: the 97 unique names shown in the prototype video, in order of first appearance.
+export const NAMES: readonly string[] = [
+  'Millard Fillmore', "Cornelius 'Corny' Rooster", 'Catwoman', 'Chester Cheetah', 'Darth Maul',
+  'Juliet Capulet', 'Carly Rae Jepsen', 'Oscar the Grouch', 'Mordred', 'Mr. Clean',
+  'Goldilocks', 'Hope Solo', "Frankenstein's Monster", 'Ferris Bueller', 'Newt Gingrich',
+  'Green Goblin', 'Tony Hawk', 'Demi Lovato', 'Pink', 'Michonne',
+  'Deadpool', 'Andy Warhol', 'Clint Eastwood', 'Mother Goose', 'Jimmy Fallon',
+  'Bernie Sanders', 'Saddam Hussein', 'Kelly Clarkson', 'Shaun the Sheep', 'The Jolly Green Giant',
+  'Chris Kyle', 'Riddick', 'George R. R. Martin', 'Big Bird', 'Holly Hunter',
+  'Alexandre Dumas', 'Ice Cube', 'The Naked Cowboy', 'The Grinch', 'Ed Sheeran',
+  'Mark Wahlberg', 'Manny Pacquiao', 'Idris Elba', 'Gorilla Grodd', 'Samuel Colt',
+  'Cerberus', 'Hannibal', 'Cthulhu', 'Beyoncé', 'Raúl Castro',
+  'Gandalf', "'Mad' Max Rockatansky", 'Halle Berry', 'Achilles', 'Wile E. Coyote',
+  'Carrie Fisher', 'Scooby-Doo', 'Anna Paquin', 'Osama bin Laden', 'Serena Williams',
+  'Paris Hilton', 'Dr. Ben Carson', 'Charlie Chaplin', 'Muhammad Ali', 'Steve Carell',
+  'Catherine of Aragon', 'Master Shifu', 'Ramses the Great', 'Buddha', 'Anthony Bourdain',
+  'Invisible Woman', 'Dale Earnhardt', 'Anubis', 'The Weeknd', 'Blitzen',
+  'Cam Newton', 'Marcia Brady', 'Dan Aykroyd', 'Bugs Bunny', 'Ichabod Crane',
+  'Steve Buscemi', 'Smokey Bear', 'John Dillinger', 'Rob Gronkowski', 'Tim Cook',
+  'Benedict Cumberbatch', 'Ted', 'Pope Francis', 'Ferdinand the Bull', 'Steve Jobs',
+  'The Cat in the Hat', 'Enzo Ferrari', 'Batman', 'Anderson Cooper', 'Smaug',
+  'Charles Dickens', 'Ghost Rider',
+];
