@@ -7,7 +7,11 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "dark",
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.elischleifer.celebrity",
+      "config": {
+        "usesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -28,7 +32,8 @@
         "android.permission.ACCESS_WIFI_STATE",
         "android.permission.CHANGE_WIFI_STATE",
         "android.permission.NEARBY_WIFI_DEVICES"
-      ]
+      ],
+      "package": "com.elischleifer.celebrity"
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -68,6 +73,11 @@
     "experiments": {
       "typedRoutes": true
     },
-    "owner": "elischleifer"
+    "owner": "elischleifer",
+    "extra": {
+      "eas": {
+        "projectId": "fe1b97d8-7e7b-49e0-817a-05f8ed3e3117"
+      }
+    }
   }
 }
