@@ -12,6 +12,7 @@
     "expo-haptics": "~58.0.8",
     "expo-keep-awake": "~58.0.4",
     "expo-linking": "~58.0.18",
+    "expo-nearby-connections": "^1.1.1",
     "expo-router": "~58.1.2",
     "expo-splash-screen": "~58.0.16",
     "expo-sqlite": "~58.0.20",
@@ -19,6 +20,7 @@
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
+    "react-native-nitro-modules": "^0.37.2",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
     "react-native-web": "^0.21.4"
@@ -39,5 +41,14 @@
     "typecheck": "tsc --noEmit",
     "lint": "expo lint"
   },
-  "private": true
+  "private": true,
+  "expo": {
+    "autolinking": {
+      "android": {
+        "exclude": [
+          "expo-nearby-connections"
+        ]
+      }
+    }
+  }
 }

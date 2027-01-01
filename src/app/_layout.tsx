@@ -1,10 +1,9 @@
 import { LilitaOne_400Regular, useFonts } from '@expo-google-fonts/lilita-one';
 import { Stack } from 'expo-router';
-import { SQLiteProvider } from 'expo-sqlite';
 import { StatusBar } from 'expo-status-bar';
 
-import { migrate } from '../data/db.ts';
-import { GameProvider } from '../game/GameContext';
+import { StoreProvider } from '../data/store';
+import { SessionProvider } from '../multi/SessionContext';
 import { colors } from '../ui/theme';
 
 export default function RootLayout() {
@@ -12,11 +11,14 @@ export default function RootLayout() {
   if (!loaded && !error) return null;
 
   return (
-    <SQLiteProvider databaseName="celebrity.db" onInit={migrate}>
-      <GameProvider>
+    <StoreProvider>
+      <SessionProvider>
         <StatusBar style="light" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.night } }} />
-      </GameProvider>
-    </SQLiteProvider>
+        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.night } }}>
+          {/* Swiping a card right from the edge must not count as "go back". */}
+          <Stack.Screen name="game" options={{ gestureEnabled: false }} />
+        </Stack>
+      </SessionProvider>
+    </StoreProvider>
   );
 }

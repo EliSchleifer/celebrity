@@ -1,162 +1,169 @@
-import { useEffect, useRef, useState, type Dispatch } from 'react';
-import { Animated, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 
-import { ROUNDS, type Action, type GameState } from '../game/engine.ts';
+import { ROUNDS, type Action, type Card, type GameState } from '../game/engine.ts';
 import { useCountdown } from '../game/useCountdown';
-import type { useFeedback } from '../game/useFeedback';
-import { Body, Button, Screen, Title } from '../ui/components';
+import type { Feedback } from '../game/useFeedback';
+import type { Clock } from '../multi/protocol.ts';
+import { Body, Button, Title, useLandscape } from '../ui/components';
 import { colors, teamColors } from '../ui/theme';
-
-const URGENT_SECONDS = 5;
+import { Seconds } from './Seconds';
+import { SwipeCard, type Direction } from './SwipeCard';
+import { TimerBackdrop } from './TimerBackdrop';
 
 type Props = {
   game: GameState;
-  dispatch: Dispatch<Action>;
-  feedback: ReturnType<typeof useFeedback>;
+  dispatch: (action: Action) => void;
+  feedback: Feedback;
+  onClock: (clock: Clock) => void;
   /** True while the quit dialog is open. */
   covered: boolean;
+  onQuit: () => void;
 };
 
-export function TurnScreen({ game, dispatch, feedback, covered }: Props) {
+type Played = { id: number; card: Card; count: number; direction: Direction };
+
+/** Identifies the card on top: it changes with every accepted swipe. */
+const topKey = (game: GameState) => `${game.results.length}:${game.hat[0].name}`;
+
+export function TurnScreen({ game, dispatch, feedback, onClock, covered, onQuit }: Props) {
   const { height } = useWindowDimensions();
+  const landscape = useLandscape();
   const penalty = ROUNDS[game.round].skipPenalty;
-  const { left, paused, setPaused, penalize } = useCountdown(game.seconds, () => {
-    feedback.timeUp();
-    dispatch({ type: 'timeUp' });
+  const { left, paused, setPaused, penalize } = useCountdown(game.seconds, {
+    onDone: () => {
+      feedback.timeUp();
+      dispatch({ type: 'timeUp' });
+    },
+    onChange: (ms, isPaused) => onClock({ turn: game.turn, left: ms, paused: isPaused }),
   });
-  const secondsLeft = Math.ceil(left / 1000);
-  const urgent = secondsLeft <= URGENT_SECONDS;
-  const { name } = game.hat[0];
-  const canSkip = game.hat.length > 1;
 
   useEffect(() => {
     if (covered) setPaused(true);
   }, [covered, setPaused]);
 
-  // Number pops once a second at the end.
-  const [pulse] = useState(() => new Animated.Value(1));
-  useEffect(() => {
-    if (!urgent || secondsLeft === 0) return;
-    feedback.tick();
-    pulse.setValue(1.3);
-    Animated.spring(pulse, { toValue: 1, friction: 4, useNativeDriver: true }).start();
-  }, [urgent, secondsLeft, pulse, feedback]);
+  // Cards get a running number so each stays the same view from under the deck to off the screen.
+  const [topId, setTopId] = useState(0);
+  const [played, setPlayed] = useState<Played[]>([]);
+  const [playedKey, setPlayedKey] = useState<string | null>(null);
 
-  // Each new card drops in.
-  const [drop] = useState(() => new Animated.Value(0));
-  const shown = useRef<string | null>(null);
-  useEffect(() => {
-    if (shown.current === name) return;
-    shown.current = name;
-    drop.setValue(0);
-    Animated.spring(drop, { toValue: 1, friction: 7, tension: 140, useNativeDriver: true }).start();
-  }, [name, drop]);
+  // A guest phone waits a moment for the host to confirm a swipe; show the next card meanwhile.
+  const waiting = playedKey === topKey(game);
+  const stack = waiting ? game.hat.slice(1) : game.hat;
+  const canSkip = game.hat.length > 1;
 
-  const correct = () => {
-    feedback.correct();
-    dispatch({ type: 'correct' });
+  const swipe = (direction: Direction) => {
+    if (waiting || (direction === 'left' && !canSkip)) return;
+    const card = game.hat[0];
+    setPlayed([...played, { id: topId, card, count: game.hat.length, direction }]);
+    setPlayedKey(topKey(game));
+    setTopId(topId + 1);
+    if (direction === 'right') {
+      feedback.correct();
+      dispatch({ type: 'correct', name: card.name });
+    } else {
+      feedback.skip();
+      dispatch({ type: 'skip', name: card.name });
+      if (penalty) penalize(penalty);
+    }
   };
-  const skip = () => {
-    feedback.skip();
-    dispatch({ type: 'skip' });
-    if (penalty) penalize(penalty);
-  };
+
+  // Bottom to top: next card, top card, then cards still flying off.
+  const cards = [
+    ...stack
+      .slice(0, 2)
+      .map((card, i) => ({ id: topId + i, card, count: stack.length - i, direction: null }))
+      .reverse(),
+    ...played,
+  ];
 
   return (
-    <View style={styles.root}>
-      {/* The team's colour drains down the screen as time runs out. */}
-      <View
-        style={[
-          StyleSheet.absoluteFill,
-          {
-            backgroundColor: teamColors[game.team],
-            transform: [{ translateY: height * (1 - left / (game.seconds * 1000)) }],
-          },
-        ]}
-      />
-      <Screen color="transparent">
-        <View style={styles.top}>
-          <Title size={20} numberOfLines={1} style={styles.label}>
-            {ROUNDS[game.round].title}
-          </Title>
-          {!paused && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Pause"
-              hitSlop={12}
-              onPress={() => setPaused(true)}
-              style={styles.pause}
-            >
-              <View style={styles.bar} />
-              <View style={styles.bar} />
-            </Pressable>
-          )}
-        </View>
-
-        {paused ? (
-          <View style={styles.paused}>
-            <Title size={48}>Paused</Title>
-            <Body>{secondsLeft} seconds left</Body>
-            <Button label="Resume" color={colors.paper} onPress={() => setPaused(false)} style={{ alignSelf: 'stretch' }} />
-          </View>
-        ) : (
-          <>
-            <View style={styles.timer} accessibilityRole="timer" accessibilityLabel={`${secondsLeft} seconds left`}>
-              <Animated.View style={{ transform: [{ scale: pulse }] }}>
-                <Title size={Math.min(150, height * 0.18)} style={urgent && { color: colors.gold }}>
-                  {secondsLeft}
-                </Title>
-              </Animated.View>
-            </View>
-
-            <Animated.View
-              style={[
-                styles.card,
-                {
-                  opacity: drop.interpolate({ inputRange: [0, 0.4], outputRange: [0, 1], extrapolate: 'clamp' }),
-                  transform: [
-                    { translateY: drop.interpolate({ inputRange: [0, 1], outputRange: [-24, 0] }) },
-                    { rotate: '-1.5deg' },
-                  ],
-                },
-              ]}
-            >
-              <Title size={name.length > 16 ? 32 : 42} style={{ color: colors.ink }} numberOfLines={2} adjustsFontSizeToFit>
-                {name}
-              </Title>
-            </Animated.View>
-            <Body style={styles.count}>{game.hat.length} left in the hat</Body>
-
-            <View style={styles.controls}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Got it"
-                onPress={correct}
-                style={({ pressed }) => [styles.yes, pressed && styles.pressed]}
-              >
-                <View style={styles.check} />
-              </Pressable>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={penalty ? `Skip, costs ${penalty} seconds` : 'Skip'}
-                disabled={!canSkip}
-                onPress={skip}
-                style={({ pressed }) => [styles.no, pressed && styles.pressed, !canSkip && { opacity: 0.4 }]}
-              >
-                <Title size={22}>{penalty ? `Skip  −${penalty}s` : 'Skip'}</Title>
-              </Pressable>
-            </View>
-          </>
+    <TimerBackdrop color={teamColors[game.team]} share={left / (game.seconds * 1000)}>
+      <View style={styles.top}>
+        <Title size={20} numberOfLines={1}>
+          {ROUNDS[game.round].title}
+        </Title>
+        {!paused && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Pause"
+            hitSlop={12}
+            onPress={() => setPaused(true)}
+            style={styles.pause}
+          >
+            <View style={styles.bar} />
+            <View style={styles.bar} />
+          </Pressable>
         )}
-      </Screen>
-    </View>
+      </View>
+
+      {paused ? (
+        <View style={styles.paused}>
+          <Title size={48}>Paused</Title>
+          <Body>{Math.ceil(left / 1000)} seconds left</Body>
+          <Button
+            label="Resume"
+            color={colors.paper}
+            onPress={() => setPaused(false)}
+            style={{ alignSelf: 'stretch' }}
+          />
+          <Button label="Quit game" color="transparent" textColor="#fff" onPress={onQuit} />
+        </View>
+      ) : (
+        <View style={[styles.table, landscape && styles.tableLandscape]}>
+          <View style={styles.timer}>
+            <Seconds
+              left={left}
+              size={landscape ? Math.min(190, height * 0.45) : Math.min(140, height * 0.16)}
+              feedback={feedback}
+            />
+          </View>
+
+          <View style={[styles.play, landscape && styles.playLandscape]}>
+            <View style={styles.deck}>
+              {/* Edges of the cards further down, thinning out as the hat empties. */}
+              {[3, 2, 1].map(
+                (depth) =>
+                  stack.length > depth * 2 && (
+                    <View
+                      key={`edge${depth}`}
+                      style={[
+                        StyleSheet.absoluteFill,
+                        styles.edge,
+                        { transform: [{ translateY: depth * 6 }, { scaleX: 1 - depth * 0.025 }] },
+                      ]}
+                    />
+                  ),
+              )}
+              {cards.map(({ id, card, count, direction }) => (
+                <SwipeCard
+                  key={id}
+                  name={card.name}
+                  count={count}
+                  active={id === topId && !waiting}
+                  leaving={direction}
+                  canSkip={canSkip}
+                  skipLabel={penalty ? `Skip, costs ${penalty} seconds` : 'Skip'}
+                  onSwipe={swipe}
+                  onGone={() => setPlayed((all) => all.filter((p) => p.id !== id))}
+                />
+              ))}
+            </View>
+            <View style={styles.hints}>
+              <Body style={[styles.hint, !canSkip && { opacity: 0.4 }]}>
+                ← {penalty ? `Skip, −${penalty}s` : 'Skip'}
+              </Body>
+              <Body style={styles.hint}>Got it →</Body>
+            </View>
+          </View>
+        </View>
+      )}
+    </TimerBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: colors.night, overflow: 'hidden' },
   top: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  label: { color: '#fff' },
   pause: {
     width: 44,
     height: 44,
@@ -169,47 +176,18 @@ const styles = StyleSheet.create({
   },
   bar: { width: 5, height: 16, borderRadius: 2, backgroundColor: '#fff' },
   paused: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: 20 },
+  table: { flex: 1 },
+  tableLandscape: { flexDirection: 'row', gap: 24 },
   timer: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  card: {
-    minHeight: 130,
-    borderRadius: 18,
-    backgroundColor: colors.paper,
-    padding: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+  play: { flex: 3, gap: 34 },
+  playLandscape: { flex: 1.4, gap: 24 },
+  deck: { flex: 1, maxHeight: 480, width: '100%', maxWidth: 420, alignSelf: 'center' },
+  edge: {
+    borderRadius: 22,
+    backgroundColor: '#EBDDC3',
+    borderWidth: 1,
+    borderColor: '#CDB991',
   },
-  count: { textAlign: 'center', marginTop: 16, color: '#fff' },
-  controls: { flex: 1.6, alignItems: 'center', justifyContent: 'flex-end', gap: 20 },
-  yes: {
-    width: 150,
-    height: 150,
-    borderRadius: 75,
-    borderWidth: 5,
-    borderColor: '#fff',
-    backgroundColor: colors.yes,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  check: {
-    width: 38,
-    height: 72,
-    marginTop: -18,
-    borderColor: '#fff',
-    borderRightWidth: 14,
-    borderBottomWidth: 14,
-    borderRadius: 4,
-    transform: [{ rotate: '42deg' }],
-  },
-  no: {
-    minWidth: 150,
-    minHeight: 56,
-    paddingHorizontal: 24,
-    borderRadius: 28,
-    backgroundColor: colors.no,
-    borderWidth: 3,
-    borderColor: '#fff',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  pressed: { transform: [{ scale: 0.94 }] },
+  hints: { flexDirection: 'row', justifyContent: 'space-between', width: '100%', maxWidth: 420, alignSelf: 'center' },
+  hint: { color: '#fff', fontWeight: '600' },
 });

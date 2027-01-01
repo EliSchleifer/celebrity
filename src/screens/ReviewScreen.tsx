@@ -1,12 +1,13 @@
-import { useEffect, useState, type Dispatch } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet } from 'react-native';
 
 import type { Action, GameState } from '../game/engine.ts';
-import { Body, Button, Screen, Title } from '../ui/components';
+import { Body, Button, Screen, Title, useLandscape } from '../ui/components';
 import { colors, teamColors } from '../ui/theme';
 
 /** Lets the table fix mis-taps and settle arguments before the points count. */
-export function ReviewScreen({ game, dispatch }: { game: GameState; dispatch: Dispatch<Action> }) {
+export function ReviewScreen({ game, dispatch }: { game: GameState; dispatch: (action: Action) => void }) {
+  const landscape = useLandscape();
   const got = game.results.filter((r) => r.got).length;
 
   // Accept sits where Skip was, so ignore taps still coming in from the turn.
@@ -17,9 +18,21 @@ export function ReviewScreen({ game, dispatch }: { game: GameState; dispatch: Di
   }, []);
 
   return (
-    <Screen color={teamColors[game.team]}>
-      <Title size={72}>{got}</Title>
-      <Title size={26}>{got === 1 ? 'name guessed' : 'names guessed'}</Title>
+    <Screen
+      color={teamColors[game.team]}
+      footer={
+        <Button
+          label="Accept"
+          color={colors.paper}
+          disabled={!armed}
+          style={!armed && { opacity: 0.5 }}
+          onPress={() => dispatch({ type: 'acceptTurn' })}
+        />
+      }
+    >
+      <Title size={landscape ? 30 : 46}>
+        {got} {got === 1 ? 'name' : 'names'} guessed
+      </Title>
       <Body style={styles.hint}>Tap a name to change it. Missed names go back in the hat.</Body>
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.list}>
         {game.results.map((result, index) => (
@@ -38,13 +51,6 @@ export function ReviewScreen({ game, dispatch }: { game: GameState; dispatch: Di
           </Pressable>
         ))}
       </ScrollView>
-      <Button
-        label="Accept"
-        color={colors.paper}
-        disabled={!armed}
-        style={!armed && { opacity: 0.5 }}
-        onPress={() => dispatch({ type: 'acceptTurn' })}
-      />
     </Screen>
   );
 }

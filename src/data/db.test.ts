@@ -45,15 +45,24 @@ test('a new game deals names that were not in the last one', async () => {
 
 test('syncing updates descriptions, drops removed names and keeps play history', async () => {
   const db = await openDb();
-  syncNames(db, [{ name: 'A', description: 'old' }, { name: 'B', description: 'b' }]);
+  syncNames(db, [
+    { name: 'A', description: 'old' },
+    { name: 'B', description: 'b' },
+  ]);
   drawDeck(db, 1, 5);
   const [played] = db.getAllSync<{ name: string }>('SELECT name FROM names WHERE last_played = 5');
-  syncNames(db, [{ name: played.name, description: 'new' }, { name: 'C', description: 'c' }]);
-  const rows = db.getAllSync<object>('SELECT * FROM names ORDER BY last_played');
-  assert.deepEqual(rows.map((r) => ({ ...r })), [
-    { name: 'C', description: 'c', last_played: 0 },
-    { name: played.name, description: 'new', last_played: 5 },
+  syncNames(db, [
+    { name: played.name, description: 'new' },
+    { name: 'C', description: 'c' },
   ]);
+  const rows = db.getAllSync<object>('SELECT * FROM names ORDER BY last_played');
+  assert.deepEqual(
+    rows.map((r) => ({ ...r })),
+    [
+      { name: 'C', description: 'c', last_played: 0 },
+      { name: played.name, description: 'new', last_played: 5 },
+    ],
+  );
 });
 
 test('settings default to 40 cards and 30 seconds, then are remembered', async () => {

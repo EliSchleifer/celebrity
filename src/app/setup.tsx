@@ -1,31 +1,51 @@
 import { router } from 'expo-router';
-import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  TextInput,
+  View,
+} from 'react-native';
 
-import { drawDeck, loadSettings, saveSettings } from '../data/db.ts';
-import { useGame } from '../game/GameContext';
+import { useStore } from '../data/store';
+import { useSession } from '../multi/SessionContext';
 import { Body, Button, Screen, Title } from '../ui/components';
 import { colors, font, teamColors } from '../ui/theme';
 
 export default function Setup() {
-  const db = useSQLiteContext();
-  const { dispatch } = useGame();
-  const [saved] = useState(() => loadSettings(db));
+  const store = useStore();
+  const session = useSession();
+  const hosting = session.mode === 'host';
+  const [saved] = useState(() => store.loadSettings());
   const [teamCount, setTeamCount] = useState(saved.teamCount);
   const [names, setNames] = useState(saved.teamNames);
   const [cards, setCards] = useState(saved.cards);
+  const [shuffle, setShuffle] = useState(saved.shuffle);
   const [seconds, setSeconds] = useState(saved.seconds);
 
   const start = () => {
     const teamNames = names.map((n, i) => n.trim() || `Team ${i + 1}`);
-    saveSettings(db, { teamCount, teamNames, cards, seconds });
-    dispatch({ type: 'newGame', teams: teamNames.slice(0, teamCount), seconds, deck: drawDeck(db, cards) });
+    store.saveSettings({ ...saved, teamCount, teamNames, cards, seconds, shuffle });
+    const teams = teamNames.slice(0, teamCount);
+    session.setTeams(teams);
+    if (hosting) return router.replace('/lobby');
+    session.dispatch({ type: 'newGame', teams, seconds, shuffle, deck: store.drawDeck(cards) });
     router.replace('/game');
   };
 
   return (
-    <Screen>
+    <Screen
+      footer={
+        <>
+          <Button label={hosting ? 'Next' : 'Start'} onPress={start} />
+          <Button label="Back" color={colors.plum} textColor={colors.paper} onPress={() => router.back()} />
+        </>
+      }
+    >
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <ScrollView
           contentContainerStyle={{ gap: 28, paddingBottom: 24 }}
@@ -50,11 +70,17 @@ export default function Setup() {
           </View>
           <Choice label="Seconds per turn" options={[30, 45, 60, 90]} value={seconds} onChange={setSeconds} />
           <Choice label="Names in the hat" options={[20, 30, 40]} value={cards} onChange={setCards} />
+          <View style={styles.toggle}>
+            <Body style={{ flex: 1, color: colors.mist }}>Shuffle when the turn passes</Body>
+            <Switch
+              accessibilityLabel="Shuffle when the turn passes"
+              value={shuffle}
+              onValueChange={setShuffle}
+              trackColor={{ false: colors.plum, true: colors.yes }}
+              thumbColor={colors.paper}
+            />
+          </View>
         </ScrollView>
-        <View style={{ gap: 12 }}>
-          <Button label="Start" onPress={start} />
-          <Button label="Back" color={colors.plum} textColor={colors.paper} onPress={() => router.back()} />
-        </View>
       </KeyboardAvoidingView>
     </Screen>
   );
@@ -88,6 +114,7 @@ function Choice(props: { label: string; options: number[]; value: number; onChan
 }
 
 const styles = StyleSheet.create({
+  toggle: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 44 },
   choices: { flexDirection: 'row', gap: 10 },
   choice: {
     flex: 1,

@@ -45,3 +45,5 @@ export function useFeedback() {
     [correct, skip, tick, buzzer],
   );
 }
+
+export type Feedback = ReturnType<typeof useFeedback>;

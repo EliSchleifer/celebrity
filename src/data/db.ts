@@ -12,6 +12,10 @@ export type Settings = {
   teamNames: string[];
   cards: number;
   seconds: number;
+  /** Shuffle the hat whenever play passes to the next team. */
+  shuffle: boolean;
+  /** What other phones call this one. */
+  playerName: string;
 };
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -19,6 +23,8 @@ export const DEFAULT_SETTINGS: Settings = {
   teamNames: ['Team 1', 'Team 2', 'Team 3', 'Team 4'],
   cards: 40,
   seconds: 30,
+  shuffle: true,
+  playerName: '',
 };
 
 export async function migrate(db: Db) {
@@ -53,10 +59,7 @@ export function syncNames(db: Db, cards: readonly Card[]) {
 
 /** Deals names that have gone longest without being played, and marks them as played. */
 export function drawDeck(db: Db, count: number, now = Date.now()): Card[] {
-  const deck = db.getAllSync<Card>(
-    'SELECT name, description FROM names ORDER BY last_played, random() LIMIT ?',
-    count,
-  );
+  const deck = db.getAllSync<Card>('SELECT name, description FROM names ORDER BY last_played, random() LIMIT ?', count);
   db.runSync(
     'UPDATE names SET last_played = ? WHERE name IN (SELECT value FROM json_each(?))',
     now,

@@ -4,7 +4,7 @@ A pass-the-phone party game for iPhone and Android, based on
 [Celebrity](https://en.wikipedia.org/wiki/Celebrity_(game)). Built with Expo and React Native.
 
 Teams take timed turns guessing names from a hat. The same names come back for three rounds:
-describe it, one word, act it out. After round one, everyone sees who each name is.
+Who am I…, One word, Charades. After round one, everyone sees who each name is.
 
 ## Run it
 

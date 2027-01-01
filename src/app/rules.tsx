@@ -7,7 +7,7 @@ import { colors } from '../ui/theme';
 
 export default function Rules() {
   return (
-    <Screen>
+    <Screen footer={<Button label="Got it" onPress={() => router.back()} />}>
       <ScrollView contentContainerStyle={{ gap: 20, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
         <Title style={{ textAlign: 'left' }}>How to play</Title>
         <Body>
@@ -29,7 +29,6 @@ export default function Rules() {
         ))}
         <Body>Every guessed name is one point. Take turns giving clues. Most points after three rounds wins.</Body>
       </ScrollView>
-      <Button label="Got it" onPress={() => router.back()} />
     </Screen>
   );
 }

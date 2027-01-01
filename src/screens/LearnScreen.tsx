@@ -4,11 +4,19 @@ import type { GameState } from '../game/engine.ts';
 import { Body, Button, Screen, Title } from '../ui/components';
 import { colors } from '../ui/theme';
 
-/** Shown once, after round one, so nobody plays the harder rounds blind. */
-export function LearnScreen({ game, onNext }: { game: GameState; onNext: () => void }) {
+/** Shown once, after round one, so nobody plays the harder rounds blind. `onNext` is null on guest phones. */
+export function LearnScreen({ game, onNext }: { game: GameState; onNext: (() => void) | null }) {
   const cards = [...game.deck].sort((a, b) => a.name.localeCompare(b.name));
   return (
-    <Screen>
+    <Screen
+      footer={
+        onNext ? (
+          <Button label="On to round 2" onPress={onNext} />
+        ) : (
+          <Body style={styles.hint}>The host starts round 2.</Body>
+        )
+      }
+    >
       <Title>{"Who's who"}</Title>
       <Body style={styles.hint}>Read these together. The same {cards.length} names come back in round 2.</Body>
       <FlatList
@@ -25,7 +33,6 @@ export function LearnScreen({ game, onNext }: { game: GameState; onNext: () => v
           </View>
         )}
       />
-      <Button label="On to round 2" onPress={onNext} />
     </Screen>
   );
 }

@@ -8,11 +8,12 @@ const play = (state: GameState | null, ...actions: Action['type'][]) =>
 
 const names = (cards: Card[]) => cards.map((c) => c.name);
 
-const newGame = (deck = ['a', 'b', 'c']) =>
+const newGame = (deck = ['a', 'b', 'c'], shuffle = true) =>
   reduce(null, {
     type: 'newGame',
     teams: ['Red', 'Blue'],
     seconds: 30,
+    shuffle,
     deck: deck.map((name) => ({ name, description: `About ${name}.` })),
   })!;
 
@@ -21,7 +22,10 @@ test('guessing every card ends the turn, then the round', () => {
   assert.equal(s.phase, 'review');
   s = play(s, 'acceptTurn');
   assert.equal(s.phase, 'roundEnd');
-  assert.deepEqual(s.scores, [[3, 0, 0], [0, 0, 0]]);
+  assert.deepEqual(s.scores, [
+    [3, 0, 0],
+    [0, 0, 0],
+  ]);
 });
 
 test('next round refills the hat and the other team starts', () => {
@@ -94,4 +98,30 @@ test('the learn step comes after round one only', () => {
   s = play(s, 'nextRound', ...round);
   assert.equal(s.phase, 'ready');
   assert.equal(s.round, 2);
+});
+
+test('a second swipe on a card that has already gone is ignored', () => {
+  const s = play(newGame(), 'startTurn');
+  const name = s.hat[0].name;
+  const once = reduce(s, { type: 'correct', name })!;
+  assert.equal(reduce(once, { type: 'correct', name }), once);
+  assert.equal(reduce(once, { type: 'skip', name }), once);
+});
+
+test('with shuffle off, the next team carries on in order and misses go to the bottom', () => {
+  const s = play(newGame(['a', 'b', 'c', 'd'], false), 'startTurn', 'correct');
+  const [cutOff, next, last] = names(s.hat);
+  assert.deepEqual(names(play(s, 'timeUp', 'acceptTurn').hat), [next, last, cutOff]);
+});
+
+test('the card cut off by the buzzer never opens the next turn', () => {
+  for (const shuffle of [true, false]) {
+    for (let i = 0; i < 200; i++) {
+      const s = play(newGame(['a', 'b', 'c'], shuffle), 'startTurn', 'timeUp');
+      const cutOff = s.results[0].card.name;
+      const next = play(s, 'acceptTurn');
+      assert.equal(next.hat.length, 3);
+      assert.notEqual(next.hat[0].name, cutOff);
+    }
+  }
 });

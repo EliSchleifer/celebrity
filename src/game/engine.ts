@@ -11,7 +11,7 @@ export type Round = {
 
 export const ROUNDS: readonly Round[] = [
   {
-    title: 'Describe it',
+    title: 'Who am I…',
     rule: 'Say anything except the name.',
     detail: 'No part of the name, no spelling, no "rhymes with", no translating. Skipping costs 5 seconds.',
     skipPenalty: 5,
@@ -23,7 +23,7 @@ export const ROUNDS: readonly Round[] = [
     skipPenalty: 0,
   },
   {
-    title: 'Act it out',
+    title: 'Charades',
     rule: 'Not a word. Mime only.',
     detail: 'No talking and no mouthing. Your team gets one guess per card. Skips are free.',
     skipPenalty: 0,
@@ -38,6 +38,8 @@ export type Result = { card: Card; got: boolean };
 export type GameState = {
   teams: string[];
   seconds: number;
+  /** Shuffle the hat whenever play passes to the next team. */
+  shuffle: boolean;
   /** Every card in the game; refills the hat each round. */
   deck: Card[];
   /** Cards still to be guessed this round. hat[0] is the card on screen. */
@@ -47,6 +49,10 @@ export type GameState = {
   roundFresh: boolean;
   team: number;
   phase: Phase;
+  /** Counts turns, so a late clock message can't be mistaken for this turn's. */
+  turn: number;
+  /** True when the last turn ended on the buzzer rather than an empty hat. */
+  outOfTime: boolean;
   /** Cards handled in the current turn, editable during review. */
   results: Result[];
   /** scores[team][round] */
@@ -54,10 +60,11 @@ export type GameState = {
 };
 
 export type Action =
-  | { type: 'newGame'; teams: string[]; seconds: number; deck: Card[] }
+  | { type: 'newGame'; teams: string[]; seconds: number; shuffle: boolean; deck: Card[] }
   | { type: 'startTurn' }
-  | { type: 'correct' }
-  | { type: 'skip' }
+  /** `name` is the card that was swiped; ignored if that card has already gone. */
+  | { type: 'correct'; name?: string }
+  | { type: 'skip'; name?: string }
   | { type: 'timeUp' }
   | { type: 'toggle'; index: number }
   | { type: 'acceptTurn' }
@@ -74,8 +81,7 @@ export function shuffle<T>(items: readonly T[], rng: Rng = Math.random): T[] {
   return out;
 }
 
-export const totalScore = (state: GameState, team: number) =>
-  state.scores[team].reduce((a, b) => a + b, 0);
+export const totalScore = (state: GameState, team: number) => state.scores[team].reduce((a, b) => a + b, 0);
 
 /** Indexes of the team(s) with the top score; more than one means a tie. */
 export function leaders(state: GameState): number[] {
@@ -84,21 +90,20 @@ export function leaders(state: GameState): number[] {
   return totals.flatMap((t, i) => (t === best ? [i] : []));
 }
 
-export function reduce(
-  state: GameState | null,
-  action: Action,
-  rng: Rng = Math.random,
-): GameState | null {
+export function reduce(state: GameState | null, action: Action, rng: Rng = Math.random): GameState | null {
   if (action.type === 'newGame') {
     return {
       teams: action.teams,
       seconds: action.seconds,
+      shuffle: action.shuffle,
       deck: action.deck,
       hat: shuffle(action.deck, rng),
       round: 0,
       roundFresh: true,
       team: 0,
       phase: 'ready',
+      turn: 0,
+      outOfTime: false,
       results: [],
       scores: action.teams.map(() => ROUNDS.map(() => 0)),
     };
@@ -108,11 +113,12 @@ export function reduce(
   switch (action.type) {
     case 'startTurn':
       if (state.phase !== 'ready') return state;
-      return { ...state, phase: 'turn', roundFresh: false, results: [] };
+      return { ...state, phase: 'turn', turn: state.turn + 1, outOfTime: false, roundFresh: false, results: [] };
 
     case 'correct': {
       if (state.phase !== 'turn') return state;
       const [card, ...hat] = state.hat;
+      if (action.name && action.name !== card.name) return state;
       return {
         ...state,
         hat,
@@ -124,6 +130,7 @@ export function reduce(
     case 'skip': {
       if (state.phase !== 'turn' || state.hat.length < 2) return state;
       const [card, ...rest] = state.hat;
+      if (action.name && action.name !== card.name) return state;
       return { ...state, hat: [...rest, card] };
     }
 
@@ -131,7 +138,7 @@ export function reduce(
       if (state.phase !== 'turn') return state;
       // The card on screen joins the review as a miss, so a last-second guess can be credited.
       const [card, ...hat] = state.hat;
-      return { ...state, hat, results: [...state.results, { card, got: false }], phase: 'review' };
+      return { ...state, hat, results: [...state.results, { card, got: false }], outOfTime: true, phase: 'review' };
     }
 
     case 'toggle':
@@ -145,7 +152,11 @@ export function reduce(
       if (state.phase !== 'review') return state;
       const missed = state.results.filter((r) => !r.got).map((r) => r.card);
       const gained = state.results.length - missed.length;
-      const hat = shuffle([...state.hat, ...missed], rng);
+      const left = [...state.hat, ...missed];
+      const hat = state.shuffle ? shuffle(left, rng) : left;
+      // The next team has just heard clues for the card the buzzer cut off, so never open with it.
+      const cutOff = state.outOfTime ? state.results.at(-1)?.card : undefined;
+      if (cutOff && hat[0] === cutOff) hat.push(hat.shift()!);
       return {
         ...state,
         hat,
