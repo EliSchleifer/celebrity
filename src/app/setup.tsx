@@ -1,33 +1,26 @@
 import { router } from 'expo-router';
+import { useSQLiteContext } from 'expo-sqlite';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { NAMES } from '../data/names';
-import { drawDeck } from '../game/engine.ts';
+import { drawDeck, loadSettings, saveSettings } from '../data/db.ts';
 import { useGame } from '../game/GameContext';
 import { Body, Button, Screen, Title } from '../ui/components';
 import { colors, font, teamColors } from '../ui/theme';
 
-// Lives as long as the app process, so back-to-back games deal different names.
-let recent = new Set<string>();
-
 export default function Setup() {
-  const { game, dispatch } = useGame();
-  const [teamCount, setTeamCount] = useState(game?.teams.length ?? 2);
-  const [names, setNames] = useState(() => teamColors.map((_, i) => game?.teams[i] ?? `Team ${i + 1}`));
-  const [cards, setCards] = useState(game?.deck.length ?? 40);
-  const [seconds, setSeconds] = useState(game?.seconds ?? 30);
+  const db = useSQLiteContext();
+  const { dispatch } = useGame();
+  const [saved] = useState(() => loadSettings(db));
+  const [teamCount, setTeamCount] = useState(saved.teamCount);
+  const [names, setNames] = useState(saved.teamNames);
+  const [cards, setCards] = useState(saved.cards);
+  const [seconds, setSeconds] = useState(saved.seconds);
 
   const start = () => {
-    const deck = drawDeck(NAMES, cards, recent);
-    const unseen = NAMES.filter((n) => !recent.has(n)).length;
-    recent = unseen <= cards ? new Set(deck) : new Set([...recent, ...deck]);
-    dispatch({
-      type: 'newGame',
-      teams: names.slice(0, teamCount).map((n, i) => n.trim() || `Team ${i + 1}`),
-      seconds,
-      deck,
-    });
+    const teamNames = names.map((n, i) => n.trim() || `Team ${i + 1}`);
+    saveSettings(db, { teamCount, teamNames, cards, seconds });
+    dispatch({ type: 'newGame', teams: teamNames.slice(0, teamCount), seconds, deck: drawDeck(db, cards) });
     router.replace('/game');
   };
 
@@ -55,7 +48,7 @@ export default function Setup() {
               />
             ))}
           </View>
-          <Choice label="Seconds per turn" options={[30, 45, 60]} value={seconds} onChange={setSeconds} />
+          <Choice label="Seconds per turn" options={[30, 45, 60, 90]} value={seconds} onChange={setSeconds} />
           <Choice label="Names in the hat" options={[20, 30, 40]} value={cards} onChange={setCards} />
         </ScrollView>
         <View style={{ gap: 12 }}>
@@ -79,7 +72,7 @@ function Choice(props: { label: string; options: number[]; value: number; onChan
               key={option}
               accessibilityRole="radio"
               accessibilityLabel={`${props.label}: ${option}`}
-              accessibilityState={{ checked: selected }}
+              aria-checked={selected}
               onPress={() => props.onChange(option)}
               style={[styles.choice, selected && { backgroundColor: colors.paper }]}
             >

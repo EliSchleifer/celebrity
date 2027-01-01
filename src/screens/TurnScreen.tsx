@@ -26,7 +26,7 @@ export function TurnScreen({ game, dispatch, feedback, covered }: Props) {
   });
   const secondsLeft = Math.ceil(left / 1000);
   const urgent = secondsLeft <= URGENT_SECONDS;
-  const name = game.hat[0];
+  const { name } = game.hat[0];
   const canSkip = game.hat.length > 1;
 
   useEffect(() => {

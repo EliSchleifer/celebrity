@@ -1,19 +1,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { NAMES } from '../data/names.ts';
-import { drawDeck, leaders, reduce, totalScore, type Action, type GameState } from './engine.ts';
+import { leaders, reduce, totalScore, type Action, type Card, type GameState } from './engine.ts';
 
 const play = (state: GameState | null, ...actions: Action['type'][]) =>
   actions.reduce((s, type) => reduce(s, { type } as Action), state)!;
 
-const newGame = (deck = ['a', 'b', 'c']) =>
-  reduce(null, { type: 'newGame', teams: ['Red', 'Blue'], seconds: 30, deck })!;
+const names = (cards: Card[]) => cards.map((c) => c.name);
 
-test('starter deck has 97 unique names', () => {
-  assert.equal(NAMES.length, 97);
-  assert.equal(new Set(NAMES).size, 97);
-});
+const newGame = (deck = ['a', 'b', 'c']) =>
+  reduce(null, {
+    type: 'newGame',
+    teams: ['Red', 'Blue'],
+    seconds: 30,
+    deck: deck.map((name) => ({ name, description: `About ${name}.` })),
+  })!;
 
 test('guessing every card ends the turn, then the round', () => {
   let s = play(newGame(), 'startTurn', 'correct', 'correct', 'correct');
@@ -24,11 +25,11 @@ test('guessing every card ends the turn, then the round', () => {
 });
 
 test('next round refills the hat and the other team starts', () => {
-  const s = play(newGame(), 'startTurn', 'correct', 'correct', 'correct', 'acceptTurn', 'nextRound');
+  const s = play(newGame(), 'startTurn', 'correct', 'correct', 'correct', 'acceptTurn', 'nextRound', 'nextRound');
   assert.equal(s.round, 1);
   assert.equal(s.team, 1);
   assert.equal(s.roundFresh, true);
-  assert.deepEqual([...s.hat].sort(), ['a', 'b', 'c']);
+  assert.deepEqual(names(s.hat).sort(), ['a', 'b', 'c']);
 });
 
 test('skip sends the card to the bottom of the hat', () => {
@@ -60,11 +61,11 @@ test('a last-second guess can be credited in review', () => {
 
 test('rejecting a card in review puts it back, even if the hat was empty', () => {
   let s = play(newGame(), 'startTurn', 'correct', 'correct', 'correct');
-  const rejected = s.results[1].name;
+  const rejected = s.results[1].card.name;
   s = reduce(s, { type: 'toggle', index: 1 })!;
   s = play(s, 'acceptTurn');
   assert.equal(s.phase, 'ready');
-  assert.deepEqual(s.hat, [rejected]);
+  assert.deepEqual(names(s.hat), [rejected]);
   assert.equal(totalScore(s, 0), 2);
 });
 
@@ -78,14 +79,19 @@ test('three rounds end the game with every card scored once per round', () => {
   for (let r = 0; r < 3; r++) {
     s = play(s, 'startTurn', 'correct', 'timeUp', 'acceptTurn');
     s = play(s, 'startTurn', 'correct', 'correct', 'acceptTurn', 'nextRound');
+    if (s.phase === 'learn') s = play(s, 'nextRound');
   }
   assert.equal(s.phase, 'gameOver');
   assert.equal(totalScore(s, 0) + totalScore(s, 1), 9);
   assert.deepEqual(leaders(s), [1]);
 });
 
-test('drawDeck avoids recently used names until it runs out', () => {
-  const names = ['a', 'b', 'c', 'd'];
-  assert.deepEqual(drawDeck(names, 2, new Set(['a', 'b'])).sort(), ['c', 'd']);
-  assert.equal(new Set(drawDeck(names, 4, new Set(['a', 'b', 'c']))).size, 4);
+test('the learn step comes after round one only', () => {
+  const round = ['startTurn', 'correct', 'correct', 'correct', 'acceptTurn', 'nextRound'] as const;
+  let s = play(newGame(), ...round);
+  assert.equal(s.phase, 'learn');
+  assert.equal(s.round, 0);
+  s = play(s, 'nextRound', ...round);
+  assert.equal(s.phase, 'ready');
+  assert.equal(s.round, 2);
 });

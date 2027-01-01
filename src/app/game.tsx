@@ -6,6 +6,7 @@ import { Modal, StyleSheet, View } from 'react-native';
 import type { GameState } from '../game/engine.ts';
 import { useGame } from '../game/GameContext';
 import { useFeedback } from '../game/useFeedback';
+import { LearnScreen } from '../screens/LearnScreen';
 import { ReadyScreen } from '../screens/ReadyScreen';
 import { ReviewScreen } from '../screens/ReviewScreen';
 import { ScoreScreen } from '../screens/ScoreScreen';
@@ -47,6 +48,7 @@ function Game({ game }: { game: GameState }) {
       {game.phase === 'ready' && <ReadyScreen game={game} onStart={() => dispatch({ type: 'startTurn' })} onQuit={quit} />}
       {game.phase === 'turn' && <TurnScreen game={game} dispatch={dispatch} feedback={feedback} covered={asking} />}
       {game.phase === 'review' && <ReviewScreen game={game} dispatch={dispatch} />}
+      {game.phase === 'learn' && <LearnScreen game={game} onNext={() => dispatch({ type: 'nextRound' })} />}
       {(game.phase === 'roundEnd' || game.phase === 'gameOver') && (
         <ScoreScreen
           game={game}

@@ -30,16 +30,18 @@ export const ROUNDS: readonly Round[] = [
   },
 ];
 
-export type Phase = 'ready' | 'turn' | 'review' | 'roundEnd' | 'gameOver';
-export type Result = { name: string; got: boolean };
+/** `learn` comes once, after round one: everyone reads who the names are. */
+export type Phase = 'ready' | 'turn' | 'review' | 'roundEnd' | 'learn' | 'gameOver';
+export type Card = { name: string; description: string };
+export type Result = { card: Card; got: boolean };
 
 export type GameState = {
   teams: string[];
   seconds: number;
   /** Every card in the game; refills the hat each round. */
-  deck: string[];
+  deck: Card[];
   /** Cards still to be guessed this round. hat[0] is the card on screen. */
-  hat: string[];
+  hat: Card[];
   round: number;
   /** True until the first turn of a round starts. */
   roundFresh: boolean;
@@ -52,7 +54,7 @@ export type GameState = {
 };
 
 export type Action =
-  | { type: 'newGame'; teams: string[]; seconds: number; deck: string[] }
+  | { type: 'newGame'; teams: string[]; seconds: number; deck: Card[] }
   | { type: 'startTurn' }
   | { type: 'correct' }
   | { type: 'skip' }
@@ -70,18 +72,6 @@ export function shuffle<T>(items: readonly T[], rng: Rng = Math.random): T[] {
     [out[i], out[j]] = [out[j], out[i]];
   }
   return out;
-}
-
-/** Picks `count` names, using names outside `recent` first so games don't repeat. */
-export function drawDeck(
-  names: readonly string[],
-  count: number,
-  recent: ReadonlySet<string>,
-  rng: Rng = Math.random,
-): string[] {
-  const fresh = shuffle(names.filter((n) => !recent.has(n)), rng);
-  const seen = shuffle(names.filter((n) => recent.has(n)), rng);
-  return [...fresh, ...seen].slice(0, count);
 }
 
 export const totalScore = (state: GameState, team: number) =>
@@ -122,26 +112,26 @@ export function reduce(
 
     case 'correct': {
       if (state.phase !== 'turn') return state;
-      const [name, ...hat] = state.hat;
+      const [card, ...hat] = state.hat;
       return {
         ...state,
         hat,
-        results: [...state.results, { name, got: true }],
+        results: [...state.results, { card, got: true }],
         phase: hat.length === 0 ? 'review' : 'turn',
       };
     }
 
     case 'skip': {
       if (state.phase !== 'turn' || state.hat.length < 2) return state;
-      const [name, ...rest] = state.hat;
-      return { ...state, hat: [...rest, name] };
+      const [card, ...rest] = state.hat;
+      return { ...state, hat: [...rest, card] };
     }
 
     case 'timeUp': {
       if (state.phase !== 'turn') return state;
       // The card on screen joins the review as a miss, so a last-second guess can be credited.
-      const [name, ...hat] = state.hat;
-      return { ...state, hat, results: [...state.results, { name, got: false }], phase: 'review' };
+      const [card, ...hat] = state.hat;
+      return { ...state, hat, results: [...state.results, { card, got: false }], phase: 'review' };
     }
 
     case 'toggle':
@@ -153,7 +143,7 @@ export function reduce(
 
     case 'acceptTurn': {
       if (state.phase !== 'review') return state;
-      const missed = state.results.filter((r) => !r.got).map((r) => r.name);
+      const missed = state.results.filter((r) => !r.got).map((r) => r.card);
       const gained = state.results.length - missed.length;
       const hat = shuffle([...state.hat, ...missed], rng);
       return {
@@ -169,7 +159,8 @@ export function reduce(
     }
 
     case 'nextRound':
-      if (state.phase !== 'roundEnd') return state;
+      if (state.phase !== 'roundEnd' && state.phase !== 'learn') return state;
+      if (state.phase === 'roundEnd' && state.round === 0) return { ...state, phase: 'learn' };
       if (state.round === ROUNDS.length - 1) return { ...state, phase: 'gameOver' };
       return {
         ...state,

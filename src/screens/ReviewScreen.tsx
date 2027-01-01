@@ -24,14 +24,14 @@ export function ReviewScreen({ game, dispatch }: { game: GameState; dispatch: Di
       <ScrollView style={{ flex: 1 }} contentContainerStyle={styles.list}>
         {game.results.map((result, index) => (
           <Pressable
-            key={result.name}
+            key={result.card.name}
             accessibilityRole="checkbox"
-            accessibilityLabel={result.name}
-            accessibilityState={{ checked: result.got }}
+            accessibilityLabel={result.card.name}
+            aria-checked={result.got}
             onPress={() => dispatch({ type: 'toggle', index })}
             style={[styles.row, !result.got && { opacity: 0.65 }]}
           >
-            <Body style={styles.name}>{result.name}</Body>
+            <Body style={styles.name}>{result.card.name}</Body>
             <Body style={{ color: result.got ? colors.yes : colors.no, fontWeight: '800' }}>
               {result.got ? '✓ Got it' : '✕ Missed'}
             </Body>

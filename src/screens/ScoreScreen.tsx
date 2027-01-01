@@ -42,7 +42,7 @@ export function ScoreScreen({ game, onNext, onPlayAgain, onHome }: Props) {
           <Button label="Home" color={colors.plum} textColor={colors.paper} onPress={onHome} />
         </View>
       ) : (
-        <Button label={lastRound ? 'See the winner' : 'Next round'} onPress={onNext} />
+        <Button label={game.round === 0 ? "See who's who" : lastRound ? 'See the winner' : 'Next round'} onPress={onNext} />
       )}
     </Screen>
   );
