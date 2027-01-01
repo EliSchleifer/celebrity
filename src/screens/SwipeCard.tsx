@@ -171,7 +171,7 @@ export function SwipeCard(props: Props) {
       ]}
     >
       <View style={[styles.face, { pointerEvents: 'none' }]}>
-        <Title size={18} style={styles.corner}>
+        <Title size={18} style={[styles.corner, styles.topLeft]}>
           {count}
         </Title>
         <Title
@@ -182,7 +182,7 @@ export function SwipeCard(props: Props) {
         >
           {name}
         </Title>
-        <Title size={18} style={[styles.corner, styles.flipped]}>
+        <Title size={18} style={[styles.corner, styles.bottomRight]}>
           {count}
         </Title>
       </View>
@@ -215,8 +215,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 14,
     justifyContent: 'center',
   },
-  corner: { position: 'absolute', top: 10, left: 14, color: colors.plum },
-  flipped: { top: undefined, left: undefined, bottom: 10, right: 14, transform: [{ rotate: '180deg' }] },
+  corner: { position: 'absolute', color: colors.plum },
+  topLeft: { top: 10, left: 14 },
+  bottomRight: { bottom: 10, right: 14, transform: [{ rotate: '180deg' }] },
   stamp: {
     position: 'absolute',
     top: 26,
